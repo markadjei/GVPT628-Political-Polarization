@@ -1,0 +1,125 @@
+---
+title: "Political Polarization in the United States, 1972–2024"
+subtitle: "Ideological Sorting, Policy Preferences, and Presidential Administrations"
+author: "GVPT 628 — Research Analysis"
+date: "2026-12-08"
+format:
+  html:
+    toc: true
+    number-sections: true
+execute:
+  echo: false
+  warning: false
+---
+
+```{r setup}
+#| include: false
+# Quarto renders from the supplied results tables. Run scripts/GVPT628_Analysis.R
+# on the original ANES Stata data first to regenerate these outputs.
+needed <- c('knitr')
+for (p in needed) if (!requireNamespace(p, quietly=TRUE)) stop('Install ',p)
+read_result <- function(name) read.csv(file.path('tables', name), check.names=FALSE)
+fmt_p <- function(p) ifelse(is.na(p), 'NA', ifelse(p < 0.001, '<0.001',sprintf('%.3f',p)))
+```
+
+# Research question and measurement
+
+This study asks whether party identification and ideological self-placement became more closely aligned among American National Election Studies (ANES) respondents between 1972 and 2024. It additionally describes changes in policy preferences and variation across presidential administrations. **It is descriptive, not a causal evaluation of presidents.**
+
+- **Symbolic ideology:** ANES seven-point liberal–conservative self-placement (VCF0803), grouped as liberal (1–3), moderate (4), conservative (5–7).
+- **Party identification:** ANES seven-point party scale (VCF0301), Democrats 1–3 and Republicans 5–7, including independent leaners but excluding pure independents.
+- **Policy measures:** ANES government services/spending (VCF0839) and abortion (VCF0838); available study years and question comparability differ.
+- **Time:** ANES study year (VCF0004). Presidential-era categories identify the administration in office during a study year, not the winner of that election.
+
+# Hypotheses
+
+**H1:** The proportion of liberal Democratic identifiers and conservative Republican identifiers rises over time.
+
+**H2:** Conservative Democratic identifiers and liberal Republican identifiers become less common.
+
+**H3:** The share of self-identified moderates declines within each party.
+
+# Ideological sorting
+
+![](figures/ideology.png){fig-alt="Time-series line plot of liberal Democrats and conservative Republicans"}
+
+```{r endpoint-table}
+end <- read_result('endpoint_tests_exploratory.csv')
+end$`1972 (%)` <- round(100*end$p1972,1)
+end$`2024 (%)` <- round(100*end$p2024,1)
+end$`Change (pp)` <- round(100*end$delta,1)
+end$`Exploratory p` <- fmt_p(end$pvalue)
+knitr::kable(end[,c('party','metric','1972 (%)','2024 (%)','Change (pp)','Exploratory p')],
+             caption='1972–2024 endpoint comparisons. P-values are approximate, not design-based.')
+```
+
+The endpoint comparison uses a Kish effective-sample-size approximation for uncertainty. This is **not** a fully ANES complex-survey-adjusted test; do not describe the p-values as definitive design-based inference.
+
+# Regression models explained
+
+Each observation in the regression is **one ANES survey wave**, not one individual respondent. For each party, the model relates the percentage in an ideological category to the study year, scaled in decades. Heteroskedasticity-robust HC3 standard errors describe uncertainty across survey waves; they do not account for the full ANES respondent sampling design.
+
+A slope of **+5.26 percentage points per decade**, for example, means the estimated share of liberal Democrats rises by an average of 5.26 points for each additional decade of survey time. It does **not** mean that 5.26% of individual Democrats changed their minds every decade.
+
+```{r regressions}
+reg <- read_result('wave_level_trend_regressions.csv')
+reg$`Change (pp/decade)` <- round(reg$slope_pp_per_decade,2)
+reg$`95% CI (pp/decade)` <- paste0('[',round(reg$CI_low,2),', ',round(reg$CI_high,2),']')
+reg$`p value` <- fmt_p(reg$pvalue)
+knitr::kable(reg[,c('measure','party','waves','Change (pp/decade)','95% CI (pp/decade)','p value')],
+             caption='Wave-level OLS trends, HC3 robust SEs. Exploratory, not complex-survey adjusted.')
+```
+
+**Reading the table:** Positive slopes indicate rising shares; negative slopes indicate falling shares. A confidence interval that does not cross zero corresponds to statistical evidence of a nonzero trend under this model's assumptions. Statistical significance does not imply causality or substantive importance.
+
+# Policy preferences
+
+![](figures/policy_services.png){fig-alt="Government services policy preference by party and study year"}
+
+![](figures/policy_abortion.png){fig-alt="Abortion personal-choice policy response by party and study year"}
+
+```{r policy-coverage}
+pol <- read_result('policy_trends.csv')
+coverage <- aggregate(year ~ metric + party, data=pol, FUN=function(x) paste(min(x),max(x),sep='–'))
+knitr::kable(coverage,caption='Available study-year coverage of selected policy outcomes')
+```
+
+The two policy outcomes are coded as specific response categories, **not** as a validated all-purpose scale of operational ideology. Comparability and missingness should be evaluated against the ANES codebook.
+
+# Presidential administrations
+
+![](figures/eras.png){fig-alt="Ideological alignment by presidential administration period"}
+
+```{r era-table}
+era <- read_result('presidential_era_descriptive.csv')
+era$`Aligned (%)` <- round(100*era$aligned_share,1)
+knitr::kable(era[,c('era','party','Aligned (%)','n','study_years')],
+             caption='Descriptive alignment by administration period')
+```
+
+These administration-period summaries are **historical comparisons**, not estimates of presidential effects. Periods vary in duration, have different numbers of ANES waves, and may coincide with other changes in society and survey methods.
+
+# Robustness and limitations
+
+```{r missingness}
+sens <- read_result('endpoint_sensitivity.csv')
+knitr::kable(sens[,c('year','party','party_n','valid_ideo_n','missing_ideo_pct','mean_ideo_weighted','aligned_weighted_pct')],digits=2,
+             caption='Missing ideology responses and alternate measurement at endpoints')
+```
+
+Ideology nonresponse was much higher in 1972 than in 2024. The 1972 cumulative weight variable is uniformly one, so 1972 shares are effectively unweighted. Survey modes, response distributions, and weighting procedures differ across years. Results should be interpreted as **repeated cross-sectional trends**, not individual-level opinion change.
+
+# Reproducibility
+
+1. Obtain the ANES Cumulative Time Series Stata release (February 5, 2026) from ANES.
+2. Run `Rscript scripts/GVPT628_Analysis.R /path/to/anes_timeseries_cdf_stata_20260205.dta` from the project root.
+3. The R script writes `GVPT628_R_results/`; compare those regenerated CSVs with the supplied `tables/` files. Copy verified outputs into `tables/` and `figures/` before rendering.
+4. Run `quarto render analysis.qmd --to html`.
+
+**Verification status:** The included CSV/PNG reference results were produced in an earlier Python analysis and translated into R code afterward. The R script and Quarto document have **not** been executed in an R runtime here; exact numerical reproduction remains to be checked in RStudio.
+
+# References
+
+American National Election Studies (ANES). *Cumulative Time Series Data File*, February 5, 2026 release, and accompanying codebook.
+
+Levendusky, Matthew. 2009. *The Partisan Sort: How Liberals Became Democrats and Conservatives Became Republicans.* University of Chicago Press.
