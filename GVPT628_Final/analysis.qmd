@@ -1,125 +1,681 @@
+
 ---
-title: "Political Polarization in the United States, 1972–2024"
-subtitle: "Ideological Sorting, Policy Preferences, and Presidential Administrations"
-author: "GVPT 628 — Research Analysis"
-date: "2026-12-08"
+title: "The Evolution of Political Polarization in the United States, 1972–2024"
+subtitle: "Ideological Sorting, Partisan Asymmetry, and Policy Divergence"
+author: "Mark Adjei | GVPT 628"
+date: "2026-12-15"
 format:
   html:
     toc: true
+    toc-depth: 3
     number-sections: true
+    theme: cosmo
+    smooth-scroll: true
+    embed-resources: true
+    fig-align: center
 execute:
   echo: false
   warning: false
+  message: false
 ---
 
 ```{r setup}
 #| include: false
-# Quarto renders from the supplied results tables. Run scripts/GVPT628_Analysis.R
-# on the original ANES Stata data first to regenerate these outputs.
-needed <- c('knitr')
-for (p in needed) if (!requireNamespace(p, quietly=TRUE)) stop('Install ',p)
-read_result <- function(name) read.csv(file.path('tables', name), check.names=FALSE)
-fmt_p <- function(p) ifelse(is.na(p), 'NA', ifelse(p < 0.001, '<0.001',sprintf('%.3f',p)))
+
+library(knitr)
+
+read_result <- function(name) {
+  read.csv(
+    file.path("tables", name),
+    check.names = FALSE
+  )
+}
+
+fmt_p <- function(p) {
+  ifelse(
+    is.na(p),
+    "NA",
+    ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+  )
+}
+
+regression_table <- function(filename, caption) {
+  z <- read_result(filename)
+  z$estimate <- round(z$estimate, 3)
+  z$robust_se <- round(z$robust_se, 3)
+  z$`95% CI` <- sprintf(
+    "[%.3f, %.3f]", z$CI_low, z$CI_high
+  )
+  z$`p-value` <- fmt_p(z$p_value)
+
+  kable(
+    z[, c(
+      "term", "estimate", "robust_se",
+      "95% CI", "p-value"
+    )],
+    col.names = c(
+      "Term", "Estimate", "Robust SE",
+      "95% CI", "p-value"
+    ),
+    caption = caption
+  )
+}
 ```
 
-# Research question and measurement
+# Executive summary
 
-This study asks whether party identification and ideological self-placement became more closely aligned among American National Election Studies (ANES) respondents between 1972 and 2024. It additionally describes changes in policy preferences and variation across presidential administrations. **It is descriptive, not a causal evaluation of presidents.**
+This study examines how political polarization among American partisans has evolved over the past five decades. Using the American National Election Studies (ANES), I investigate ideological sorting, differences between the two major parties, changes in ideological distance, and disagreement over selected policy issues.
 
-- **Symbolic ideology:** ANES seven-point liberal–conservative self-placement (VCF0803), grouped as liberal (1–3), moderate (4), conservative (5–7).
-- **Party identification:** ANES seven-point party scale (VCF0301), Democrats 1–3 and Republicans 5–7, including independent leaners but excluding pure independents.
-- **Policy measures:** ANES government services/spending (VCF0839) and abortion (VCF0838); available study years and question comparability differ.
-- **Time:** ANES study year (VCF0004). Presidential-era categories identify the administration in office during a study year, not the winner of that election.
+The findings suggest that polarization has become more pronounced, but its development has not followed a constant historical trajectory.
 
-# Hypotheses
+The main findings are:
 
-**H1:** The proportion of liberal Democratic identifiers and conservative Republican identifiers rises over time.
+- Ideological alignment increased among both Democrats and Republicans.
+- Republicans remained more ideologically aligned, although the difference in the parties' estimated linear sorting rates was not statistically significant.
+- The ideological distance between the parties increased from 0.87 points in 1972 to 2.38 points in 2024.
+- Nonlinear models suggest that ideological divergence accelerated over time.
+- Partisan disagreement over abortion and government services increased substantially.
+- The central ideological distance finding remains consistent across alternative weighting and sample specifications.
 
-**H2:** Conservative Democratic identifiers and liberal Republican identifiers become less common.
+![](figures/figure_7_research_overview.png){fig-alt="Four-panel overview of ideological sorting, ideological distance, nonlinear trends and policy disagreement"}
 
-**H3:** The share of self-identified moderates declines within each party.
+# Introduction
 
-# Ideological sorting
+Political polarization has become a defining feature of contemporary American politics. However, polarization can refer to several different developments, including ideological disagreement, partisan sorting, policy differences and hostility toward political opponents.
 
-![](figures/ideology.png){fig-alt="Time-series line plot of liberal Democrats and conservative Republicans"}
+In this study, I focus on ideological sorting and the extent to which Democrats and Republicans have become more distinct in their ideological and policy preferences.
+
+Rather than assuming that polarization has increased at a constant rate, I also examine whether the pace of ideological divergence has changed over time.
+
+## Research question
+
+How has ideological polarization between Democrats and Republicans evolved from 1972 to 2024, to what extent has this process been asymmetric, and how has ideological separation been accompanied by partisan policy divergence?
+
+## Theoretical framework
+
+The concept of partisan sorting provides a useful starting point for understanding changes in American political behavior. Levendusky (2009) argues that party identification and ideological preferences have become increasingly aligned.
+
+This distinction matters because stronger alignment between party and ideology does not necessarily mean that every individual has adopted more extreme political views. Changes in party composition, generational replacement and shifts in political identification may also contribute to the patterns observed in repeated cross-sectional surveys.
+
+I therefore distinguish ideological alignment from the distance between average partisan ideological positions and disagreement over specific policy issues.
+
+## Hypotheses
+
+**H1:** Ideological alignment increases within both major parties.
+
+**H2:** Cross-pressured ideological identification becomes less common.
+
+**H3:** Moderate ideological identification declines within each party.
+
+The extended analysis also examines whether sorting rates differ between parties, whether ideological distance has accelerated, and whether policy disagreement has widened.
+
+# Data and methodology
+
+## Data source
+
+The analysis uses the ANES Time Series Cumulative Data File, February 5, 2026 release.
+
+The ideological analysis covers 22 available survey waves between 1972 and 2024. Policy analyses cover fewer waves because the relevant questions are not available in every study year.
+
+## Variable construction
+
+| Concept | ANES variable | Operational definition |
+|---|---|---|
+| Survey year | VCF0004 | Study year |
+| Party identification | VCF0301 | Democrats: 1–3; Republicans: 5–7 |
+| Ideological self-placement | VCF0803 | Seven-point liberal–conservative scale |
+| Survey weight | VCF0009z | Cumulative survey weight |
+| Government services | VCF0839 | Responses 5–7 |
+| Abortion | VCF0838 | Response 4 |
+
+The baseline analysis includes independent respondents who lean toward either major party but excludes pure independents.
+
+Ideological self-placement is grouped into liberal (1–3), moderate (4), and conservative (5–7).
+
+Government services responses 5–7 indicate a preference for more government services. Abortion response 4 indicates support for the legal availability of abortion as a personal choice.
+
+Invalid and missing responses are excluded from the relevant measures.
+
+## Statistical approach
+
+I first calculate weighted estimates within each party and survey wave. These estimates are then used to examine historical trends.
+
+The extended analysis uses wave-level ordinary least squares regression, with time measured in decades. HC3 heteroskedasticity-robust standard errors are used to calculate exploratory confidence intervals.
+
+The unit of observation in these regressions is the survey wave rather than the individual respondent. Consequently, the estimates describe changes in aggregate partisan preferences, not individual-level opinion change.
+
+The uncertainty estimates do not incorporate the full ANES complex sampling design or explicitly adjust for serial correlation across survey waves.
+
+# Ideological sorting and partisan asymmetry
+
+## Changes in ideological alignment
+
+![](figures/figure_1_alignment.png){fig-alt="Weighted ideological alignment among Democrats and Republicans from 1972 to 2024"}
+
+Ideological alignment increased within both major parties. Among Democrats, liberal identification increased from approximately 36.1% in 1972 to 61.7% in 2024. Among Republicans, conservative identification increased from approximately 53.4% to 77.4%.
+
+Republicans maintained higher levels of ideological alignment throughout the observed period. Nevertheless, both parties experienced substantial long-term changes.
 
 ```{r endpoint-table}
-end <- read_result('endpoint_tests_exploratory.csv')
-end$`1972 (%)` <- round(100*end$p1972,1)
-end$`2024 (%)` <- round(100*end$p2024,1)
-end$`Change (pp)` <- round(100*end$delta,1)
+end <- read_result("endpoint_tests_exploratory.csv")
+
+end$`1972 (%)` <- round(100 * end$p1972, 1)
+end$`2024 (%)` <- round(100 * end$p2024, 1)
+end$`Change (pp)` <- round(100 * end$delta, 1)
 end$`Exploratory p` <- fmt_p(end$pvalue)
-knitr::kable(end[,c('party','metric','1972 (%)','2024 (%)','Change (pp)','Exploratory p')],
-             caption='1972–2024 endpoint comparisons. P-values are approximate, not design-based.')
+
+kable(
+  end[, c(
+    "party", "metric", "1972 (%)",
+    "2024 (%)", "Change (pp)", "Exploratory p"
+  )],
+  caption = "Ideological identification at the beginning and end of the study period."
+)
 ```
 
-The endpoint comparison uses a Kish effective-sample-size approximation for uncertainty. This is **not** a fully ANES complex-survey-adjusted test; do not describe the p-values as definitive design-based inference.
+The endpoint comparisons use a Kish effective-sample-size approximation. They should not be interpreted as fully design-adjusted survey tests.
 
-# Regression models explained
+## Testing partisan asymmetry
 
-Each observation in the regression is **one ANES survey wave**, not one individual respondent. For each party, the model relates the percentage in an ideological category to the study year, scaled in decades. Heteroskedasticity-robust HC3 standard errors describe uncertainty across survey waves; they do not account for the full ANES respondent sampling design.
+A higher level of ideological alignment does not necessarily imply a faster rate of sorting.
 
-A slope of **+5.26 percentage points per decade**, for example, means the estimated share of liberal Democrats rises by an average of 5.26 points for each additional decade of survey time. It does **not** mean that 5.26% of individual Democrats changed their minds every decade.
+To investigate this distinction, I calculate the difference between Democratic and Republican alignment within each matched survey wave and regress this difference on time.
 
-```{r regressions}
-reg <- read_result('wave_level_trend_regressions.csv')
-reg$`Change (pp/decade)` <- round(reg$slope_pp_per_decade,2)
-reg$`95% CI (pp/decade)` <- paste0('[',round(reg$CI_low,2),', ',round(reg$CI_high,2),']')
-reg$`p value` <- fmt_p(reg$pvalue)
-knitr::kable(reg[,c('measure','party','waves','Change (pp/decade)','95% CI (pp/decade)','p value')],
-             caption='Wave-level OLS trends, HC3 robust SEs. Exploratory, not complex-survey adjusted.')
+```{r asymmetry}
+regression_table(
+  "partisan_asymmetry.csv",
+  "Paired-wave regression of the partisan alignment gap."
+)
 ```
 
-**Reading the table:** Positive slopes indicate rising shares; negative slopes indicate falling shares. A confidence interval that does not cross zero corresponds to statistical evidence of a nonzero trend under this model's assumptions. Statistical significance does not imply causality or substantive importance.
+The estimated difference in sorting rates is approximately 1.09 percentage points per decade, with a 95% confidence interval ranging from -0.92 to 3.11.
 
-# Policy preferences
+The associated p-value is 0.270. Although Democrats have a somewhat higher estimated linear sorting rate, the evidence is insufficient to conclude that the parties have different underlying linear rates.
 
-![](figures/policy_services.png){fig-alt="Government services policy preference by party and study year"}
+This finding does not establish that their rates are identical.
 
-![](figures/policy_abortion.png){fig-alt="Abortion personal-choice policy response by party and study year"}
+# The widening ideological divide
 
-```{r policy-coverage}
-pol <- read_result('policy_trends.csv')
-coverage <- aggregate(year ~ metric + party, data=pol, FUN=function(x) paste(min(x),max(x),sep='–'))
-knitr::kable(coverage,caption='Available study-year coverage of selected policy outcomes')
+Ideological alignment measures whether respondents identify with the ideological orientation commonly associated with their party. It does not directly measure how far apart the two parties are.
+
+To address this limitation, I calculate the difference between the weighted mean ideological positions of Republicans and Democrats in each survey wave.
+
+![](figures/figure_2_ideological_distance.png){fig-alt="Average ideological positions of Democrats and Republicans with shaded distance between party means"}
+
+```{r distance-endpoints}
+dist <- read_result("ideological_distance_trends.csv")
+
+ends <- dist[
+  dist$year %in% c(1972, 2024),
+  c(
+    "year", "dem_mean", "rep_mean",
+    "ideological_distance", "dem_n", "rep_n"
+  )
+]
+
+kable(
+  ends,
+  digits = 3,
+  col.names = c(
+    "Year", "Democratic mean", "Republican mean",
+    "Ideological distance", "Democratic N",
+    "Republican N"
+  ),
+  caption = "Weighted ideological positions at the study endpoints."
+)
 ```
 
-The two policy outcomes are coded as specific response categories, **not** as a validated all-purpose scale of operational ideology. Comparability and missingness should be evaluated against the ANES codebook.
+In 1972, the distance between the parties was approximately 0.87 points on the seven-point ideological scale. By 2024, it had increased to approximately 2.38 points.
 
-# Presidential administrations
+This represents an absolute increase of 1.51 scale points, or approximately 174.5% relative to the 1972 gap.
 
-![](figures/eras.png){fig-alt="Ideological alignment by presidential administration period"}
+```{r distance-regression}
+regression_table(
+  "ideological_distance_regression.csv",
+  "Linear regression of ideological distance on time."
+)
+```
+
+The estimated ideological gap increases by approximately 0.298 scale points per decade. The 95% confidence interval ranges from 0.233 to 0.362.
+
+The result suggests that the two parties have become increasingly distinct in their average ideological positions.
+
+# Has polarization accelerated?
+
+A linear model assumes that ideological distance increases at a constant rate. However, the historical pattern suggests that divergence may have become more pronounced during the later part of the study period.
+
+I compare a linear model, a quadratic model and a continuous piecewise model with an exploratory breakpoint in 2000.
+
+![](figures/figure_3_nonlinear_trends.png){fig-alt="Observed ideological distance and fitted linear, quadratic and piecewise regression models"}
+
+## Model comparison
+
+```{r model-comparison}
+comparison <- read_result(
+  "nonlinear_model_comparison.csv"
+)
+
+kable(
+  comparison,
+  digits = 3,
+  caption = "Comparison of linear and nonlinear ideological distance models."
+)
+```
+
+Both nonlinear models provide a better in-sample fit than the linear specification.
+
+The piecewise model explains approximately 92.5% of the observed variation in ideological distance, compared with 85.3% for the linear model. Its AIC and BIC are also lower.
+
+However, the difference between the quadratic and piecewise models is relatively small.
+
+## Quadratic regression
+
+```{r quadratic}
+regression_table(
+  "quadratic_regression.csv",
+  "Quadratic ideological distance regression."
+)
+```
+
+The positive quadratic coefficient provides exploratory evidence that the rate of ideological divergence increased over time.
+
+## Piecewise regression
+
+```{r piecewise}
+regression_table(
+  "piecewise_regression.csv",
+  "Piecewise regression with an exploratory breakpoint in 2000."
+)
+```
+
+The estimated rate of ideological divergence is approximately 0.166 scale points per decade before 2000 and 0.492 points per decade afterward.
+
+The estimated post-2000 rate is therefore nearly three times the earlier rate.
+
+The change in slope is statistically significant under the exploratory model (p = 0.0063).
+
+This should not be interpreted as evidence that a particular event in 2000 caused polarization. The breakpoint is a modeling choice used to investigate changes in the historical trajectory.
+
+# Partisan policy divergence
+
+Ideological self-placement captures how respondents describe their political orientation. To examine whether ideological separation is accompanied by substantive policy disagreement, I investigate preferences concerning government services and abortion.
+
+![](figures/figure_4_policy_divergence.png){fig-alt="Absolute partisan policy gaps for government services and abortion"}
+
+## Changes in policy disagreement
+
+```{r policy-endpoints}
+pe <- read_result("policy_gap_endpoints.csv")
+
+pe$metric <- ifelse(
+  pe$metric == "favor_more_services_5to7",
+  "Government services",
+  "Abortion"
+)
+
+kable(
+  pe,
+  digits = 2,
+  col.names = c(
+    "Policy issue", "First year", "Last year",
+    "Initial gap (pp)", "Final gap (pp)",
+    "Change (pp)"
+  ),
+  caption = "Changes in absolute partisan policy gaps."
+)
+```
+
+The government services gap increased from approximately 29.1 percentage points in 1982 to 51.2 points in 2024.
+
+The change in abortion preferences is particularly striking. The partisan gap increased from approximately 3.5 percentage points in 1980 to 52.3 points in 2024.
+
+## Policy divergence regressions
+
+```{r policy-regression}
+pr <- read_result("policy_gap_regressions.csv")
+
+pr <- pr[pr$term == "decades", ]
+
+pr$metric <- ifelse(
+  pr$metric == "favor_more_services_5to7",
+  "Government services",
+  "Abortion"
+)
+
+pr$`95% CI` <- sprintf(
+  "[%.2f, %.2f]", pr$CI_low, pr$CI_high
+)
+
+pr$`p-value` <- fmt_p(pr$p_value)
+
+kable(
+  pr[, c(
+    "metric", "waves", "estimate",
+    "95% CI", "p-value"
+  )],
+  digits = 2,
+  col.names = c(
+    "Policy issue", "Waves",
+    "Change (pp/decade)", "95% CI", "p-value"
+  ),
+  caption = "Estimated trends in absolute partisan policy disagreement."
+)
+```
+
+Government services disagreement increases by an estimated 6.98 percentage points per decade, while abortion disagreement increases by approximately 10.94 points.
+
+Both trends are statistically significant under the exploratory models. However, I do not formally test whether the two policy slopes differ from one another.
+
+## Ideological distance and policy disagreement
+
+```{r correlations}
+pc <- read_result(
+  "ideology_policy_correlations.csv"
+)
+
+pc$metric <- ifelse(
+  pc$metric == "favor_more_services_5to7",
+  "Government services",
+  "Abortion"
+)
+
+kable(
+  pc,
+  digits = 3,
+  col.names = c(
+    "Policy issue", "Matched waves",
+    "Raw correlation", "Detrended correlation"
+  ),
+  caption = "Association between ideological distance and policy disagreement."
+)
+```
+
+The raw correlations between ideological distance and both policy gaps are strongly positive.
+
+However, variables that increase over time can exhibit high correlations simply because they share a historical trend.
+
+After removing linear time trends, the correlations decline from 0.879 to 0.577 for government services and from 0.946 to 0.483 for abortion.
+
+The remaining positive associations are consistent with a relationship between ideological separation and policy disagreement, although they do not establish causality. Linear detrending also does not necessarily remove all shared nonlinear historical patterns.
+
+# Robustness and sensitivity
+
+## Alternative weighting and sample choices
+
+I examine whether the central ideological distance finding depends on the use of survey weights, the inclusion of independent leaners or the inclusion of the 2024 survey wave.
+
+![](figures/figure_5_robustness.png){fig-alt="Coefficient plot of ideological distance trends across four alternative specifications"}
+
+```{r robustness}
+rb <- read_result("robustness_checks.csv")
+
+rb$`95% CI` <- sprintf(
+  "[%.3f, %.3f]", rb$CI_low, rb$CI_high
+)
+
+rb$`p-value` <- fmt_p(rb$p_value)
+
+kable(
+  rb[, c(
+    "specification", "waves", "estimate",
+    "95% CI", "p-value"
+  )],
+  digits = 3,
+  col.names = c(
+    "Specification", "Waves",
+    "Change per decade", "95% CI", "p-value"
+  ),
+  caption = "Robustness of the estimated ideological distance trend."
+)
+```
+
+The estimated increase in ideological distance remains positive across all four specifications.
+
+The estimates range from approximately 0.293 to 0.347 scale points per decade. All four confidence intervals exclude zero under the exploratory regression assumptions.
+
+The unweighted specification retains the baseline positive-weight sample, allowing the effect of weighting to be examined without changing sample eligibility.
+
+## Alternative historical breakpoints
+
+![](figures/figure_6_breakpoint_sensitivity.png){fig-alt="Estimated changes in ideological divergence rates under five alternative breakpoints"}
+
+```{r breakpoints}
+bp <- read_result("breakpoint_sensitivity.csv")
+
+bp$`95% CI` <- sprintf(
+  "[%.3f, %.3f]", bp$CI_low, bp$CI_high
+)
+
+bp$`p-value` <- fmt_p(bp$p_value)
+
+kable(
+  bp[, c(
+    "breakpoint", "slope_before", "slope_after",
+    "slope_change", "95% CI", "p-value", "AIC"
+  )],
+  digits = 3,
+  col.names = c(
+    "Breakpoint", "Before", "After",
+    "Slope change", "95% CI", "p-value", "AIC"
+  ),
+  caption = "Sensitivity of estimated acceleration to alternative breakpoints."
+)
+```
+
+All five candidate breakpoints produce positive estimates of acceleration. Four have confidence intervals that exclude zero, while the 2008 specification has greater uncertainty.
+
+The 1992 breakpoint provides the lowest AIC among the five alternatives examined.
+
+Taken together, these results suggest a broader historical pattern of acceleration rather than a uniquely identifiable turning point in 2000.
+
+These comparisons are exploratory and should not be treated as independent confirmatory hypothesis tests.
+
+# Discussion
+
+The findings highlight several important distinctions in the study of American political polarization.
+
+First, ideological alignment and ideological distance are related but distinct concepts. Both parties have become more ideologically aligned, while their average ideological positions have also moved further apart.
+
+Second, the higher level of Republican ideological alignment does not necessarily indicate a faster long-term sorting rate. The paired-wave analysis provides insufficient evidence of a statistically distinguishable difference in linear sorting rates.
+
+Third, the nonlinear analysis suggests that ideological divergence has not proceeded at a constant pace. The results are consistent with an acceleration of partisan separation during the later decades of the study period.
+
+Finally, the growing disagreement over abortion and government services suggests that ideological separation is accompanied by substantive policy differences.
+
+Nevertheless, these findings should not be interpreted as evidence that all Americans have become more ideologically extreme or that ideological polarization necessarily causes policy disagreement.
+
+# Limitations
+
+Several limitations are important when interpreting the results.
+
+- ANES repeated cross-sectional surveys do not track the same individuals throughout the study period.
+- Ideological self-placement is a seven-point ordinal measure treated as approximately interval-scaled when calculating party means.
+- Changes in party composition may contribute to changes in average ideological positions.
+- Survey modes, weighting procedures and nonresponse patterns vary across study years.
+- The 1972 cumulative weights are uniformly one, making those estimates effectively unweighted.
+- HC3 standard errors do not incorporate the full complex survey design or explicitly adjust for serial correlation.
+- The number of survey waves is relatively small.
+- The breakpoint analysis is exploratory.
+- Two selected policy questions cannot represent the full range of American policy preferences.
+- The analysis does not directly measure affective polarization or establish causal relationships.
+
+# Conclusion
+
+This study finds that American partisans became increasingly separated in their ideological and selected policy preferences between 1972 and 2024.
+
+Although Republicans consistently exhibited higher levels of ideological alignment, the analysis does not provide sufficient evidence that their linear sorting rate differed from that of Democrats.
+
+The ideological distance between the parties increased substantially, and nonlinear models suggest that this divergence accelerated over time.
+
+Growing disagreement over government services and abortion provides additional evidence that partisan separation extends beyond ideological labels.
+
+The robustness checks reinforce the central finding that ideological distance has increased, while the sensitivity analysis highlights the importance of avoiding overly precise claims about when acceleration began.
+
+Overall, the results provide a more differentiated understanding of American political polarization by distinguishing ideological alignment, partisan asymmetry, ideological distance and policy disagreement.
+
+# Supplementary analysis
+
+## Original wave-level trend regressions
+
+```{r original-regressions}
+reg <- read_result(
+  "wave_level_trend_regressions.csv"
+)
+
+reg$`Change (pp/decade)` <- round(
+  reg$slope_pp_per_decade, 2
+)
+
+reg$`95% CI` <- sprintf(
+  "[%.2f, %.2f]", reg$CI_low, reg$CI_high
+)
+
+reg$`p-value` <- fmt_p(reg$pvalue)
+
+kable(
+  reg[, c(
+    "measure", "party", "waves",
+    "Change (pp/decade)", "95% CI", "p-value"
+  )],
+  caption = "Supplementary wave-level trend regressions."
+)
+```
+
+## Presidential administration periods
+
+![](figures/eras.png){fig-alt="Descriptive ideological alignment across presidential administration periods"}
 
 ```{r era-table}
-era <- read_result('presidential_era_descriptive.csv')
-era$`Aligned (%)` <- round(100*era$aligned_share,1)
-knitr::kable(era[,c('era','party','Aligned (%)','n','study_years')],
-             caption='Descriptive alignment by administration period')
+era <- read_result(
+  "presidential_era_descriptive.csv"
+)
+
+era$`Aligned (%)` <- round(
+  100 * era$aligned_share, 1
+)
+
+kable(
+  era[, c(
+    "era", "party", "Aligned (%)",
+    "n", "study_years"
+  )],
+  caption = "Descriptive alignment across administration periods."
+)
 ```
 
-These administration-period summaries are **historical comparisons**, not estimates of presidential effects. Periods vary in duration, have different numbers of ANES waves, and may coincide with other changes in society and survey methods.
+These comparisons provide historical context. They do not estimate the causal effects of individual presidents.
 
-# Robustness and limitations
+## Endpoint missingness
 
 ```{r missingness}
-sens <- read_result('endpoint_sensitivity.csv')
-knitr::kable(sens[,c('year','party','party_n','valid_ideo_n','missing_ideo_pct','mean_ideo_weighted','aligned_weighted_pct')],digits=2,
-             caption='Missing ideology responses and alternate measurement at endpoints')
-```
+sens <- read_result("endpoint_sensitivity.csv")
 
-Ideology nonresponse was much higher in 1972 than in 2024. The 1972 cumulative weight variable is uniformly one, so 1972 shares are effectively unweighted. Survey modes, response distributions, and weighting procedures differ across years. Results should be interpreted as **repeated cross-sectional trends**, not individual-level opinion change.
+kable(
+  sens[, c(
+    "year", "party", "party_n",
+    "valid_ideo_n", "missing_ideo_pct",
+    "mean_ideo_weighted", "aligned_weighted_pct"
+  )],
+  digits = 2,
+  caption = "Ideological response availability and endpoint sensitivity."
+)
+```
 
 # Reproducibility
 
-1. Obtain the ANES Cumulative Time Series Stata release (February 5, 2026) from ANES.
-2. Run `Rscript scripts/GVPT628_Analysis.R /path/to/anes_timeseries_cdf_stata_20260205.dta` from the project root.
-3. The R script writes `GVPT628_R_results/`; compare those regenerated CSVs with the supplied `tables/` files. Copy verified outputs into `tables/` and `figures/` before rendering.
-4. Run `quarto render analysis.qmd --to html`.
+The repository includes the original and extended R scripts, statistical results, figures and research memo.
 
-**Verification status:** The included CSV/PNG reference results were produced in an earlier Python analysis and translated into R code afterward. The R script and Quarto document have **not** been executed in an R runtime here; exact numerical reproduction remains to be checked in RStudio.
+The original ANES dataset is not included because of its size.
+
+## Required software
+
+- R
+- RStudio
+- Quarto
+- haven
+- tidyselect
+- ggplot2
+- scales
+- patchwork
+- knitr
+
+## Reproducing the analysis
+
+1. Obtain the ANES Time Series Cumulative Data File, February 5, 2026 Stata release.
+
+2. Place the dataset in the `data/` directory using the filename:
+
+   `anes_timeseries_cdf_stata_20260205.dta`
+
+3. From the project root, execute:
+
+```{r}
+#| eval: false
+#| echo: true
+source("scripts/GVPT628_Extended_Analysis.R")
+```
+
+4. Copy the generated results and figures into the report directories:
+
+```{r}
+#| eval: false
+#| echo: true
+
+file.copy(
+  list.files(
+    "GVPT628_R_results",
+    pattern = "\\.csv$",
+    full.names = TRUE
+  ),
+  "tables",
+  overwrite = TRUE
+)
+
+file.copy(
+  list.files(
+    "GVPT628_R_results",
+    pattern = "\\.png$",
+    full.names = TRUE
+  ),
+  "figures",
+  overwrite = TRUE
+)
+
+file.copy(
+  list.files(
+    "GVPT628_Extended_results",
+    full.names = TRUE
+  ),
+  "tables",
+  overwrite = TRUE
+)
+
+file.copy(
+  list.files(
+    "GVPT628_Extended_figures",
+    full.names = TRUE
+  ),
+  "figures",
+  overwrite = TRUE
+)
+```
+
+5. Render the Quarto document:
+
+```{bash}
+#| eval: false
+#| echo: true
+quarto render analysis.qmd --to html
+```
+
+## Verification status
+
+The extended R analysis was successfully executed in RStudio on December 15, 2026. The reported extended statistical results and figures were generated from that execution.
+
+The Quarto report reads the supplied results tables and figures, allowing the HTML report to be rendered without reprocessing the original ANES dataset.
 
 # References
 
-American National Election Studies (ANES). *Cumulative Time Series Data File*, February 5, 2026 release, and accompanying codebook.
+American National Election Studies (ANES). 2026. *Time Series Cumulative Data File*. February 5, 2026 release and accompanying codebook.
 
-Levendusky, Matthew. 2009. *The Partisan Sort: How Liberals Became Democrats and Conservatives Became Republicans.* University of Chicago Press.
+Levendusky, Matthew. 2009. *The Partisan Sort: How Liberals Became Democrats and Conservatives Became Republicans*. University of Chicago Press.
